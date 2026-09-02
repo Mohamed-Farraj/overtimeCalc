@@ -37,6 +37,22 @@ function formatHours(totalMinutes) {
   return `${prefix}${h}h ${m}m`;
 }
 
+function logClientError(context, error, extra = {}) {
+  console.group(`[Attendance Client] ${context}`);
+  console.error("name:", error?.name);
+  console.error("message:", error?.message);
+  if (error?.code) {
+    console.error("code:", error.code);
+  }
+  if (error?.stack) {
+    console.error("stack:", error.stack);
+  }
+  if (Object.keys(extra).length > 0) {
+    console.error("extra:", extra);
+  }
+  console.groupEnd();
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const tableBody = document.querySelector("#attendanceTable tbody");
   const prevBtn = document.getElementById("prevBtn");
@@ -185,6 +201,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // Call our local proxy server to bypass CORS instead of directly hitting the endpoint
     const url = `http://localhost:3000/api/scrape`;
 
+    console.info("[Attendance Client] Sending scrape request", {
+      proxyUrl: url,
+      employeeId,
+      startDate,
+      endDate,
+      bearerTokenProvided: Boolean(bearerToken),
+    });
+
     try {
       const response = await fetch(url, {
         method: "POST",
@@ -199,21 +223,70 @@ document.addEventListener("DOMContentLoaded", () => {
         }),
       });
 
-      const data = await response.json();
+      console.info("[Attendance Client] Proxy response received", {
+        ok: response.ok,
+        status: response.status,
+        statusText: response.statusText,
+        contentType: response.headers.get("content-type"),
+      });
+
+      const responseText = await response.text();
+      console.info(
+        "[Attendance Client] Raw proxy response preview",
+        responseText.slice(0, 1000),
+      );
+
+      let data;
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch (parseError) {
+        logClientError("Failed to parse proxy JSON response", parseError, {
+          responseTextPreview: responseText.slice(0, 1000),
+        });
+        alert(
+          "Proxy returned invalid JSON. Check the browser console and server terminal.",
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        console.error(
+          "[Attendance Client] Proxy returned HTTP error payload",
+          data,
+        );
+        alert(
+          `Proxy error (${response.status}): ${data.message || response.statusText || "Unknown error"}`,
+        );
+        return;
+      }
 
       if (data.status === 200 && data.data) {
         // Replace existing data with the fetched data
         // API returns a single object containing the date objects like local json.
         // We wrap it in an array to match original structure
         rawData = [data.data];
+        console.info(
+          "[Attendance Client] Attendance data loaded successfully",
+          {
+            dateCount: Object.keys(data.data).length,
+            topLevelKeys: Object.keys(data.data).slice(0, 10),
+          },
+        );
         currentIndex = 0;
         renderData(currentIndex);
       } else {
-        alert("Failed to retrieve data: " + (data.message || "Unknown error"));
+        console.error("[Attendance Client] Unexpected payload shape", data);
+        alert(`Failed to retrieve data: ${data.message || "Unknown error"}`);
       }
     } catch (error) {
-      console.error("Error fetching data:", error);
-      alert("Error fetching data. Check console for details.");
+      logClientError("Fetch to local proxy failed", error, {
+        proxyUrl: url,
+        likelyCause:
+          "Connection error usually means the local Node proxy is not running, port 3000 is blocked, or the browser cannot reach localhost.",
+      });
+      alert(
+        `Failed to retrieve data. Check console/terminal. ${error?.message ? `Details: ${error.message}` : ""}`,
+      );
     }
   });
 
