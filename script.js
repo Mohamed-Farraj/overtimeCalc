@@ -58,6 +58,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const prevBtn = document.getElementById("prevBtn");
   const nextBtn = document.getElementById("nextBtn");
   const monthIndicator = document.getElementById("monthIndicator");
+  const startDateInput = document.getElementById("startDate");
+  const endDateInput = document.getElementById("endDate");
+
+  const today = new Date();
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  const formatDateInputValue = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+  startDateInput.value = formatDateInputValue(monthStart);
+  endDateInput.value = formatDateInputValue(monthEnd);
 
   let currentIndex = 0;
 
@@ -189,8 +200,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const searchBtn = document.getElementById("searchBtn");
   searchBtn.addEventListener("click", async () => {
     const employeeId = document.getElementById("employeeId").value;
-    const startDate = document.getElementById("startDate").value;
-    const endDate = document.getElementById("endDate").value;
+    const startDate = startDateInput.value;
+    const endDate = endDateInput.value;
     const bearerToken = document.getElementById("bearerToken").value;
 
     if (!bearerToken) {

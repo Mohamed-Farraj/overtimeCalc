@@ -72,7 +72,7 @@ app.post("/api/scrape", async (req, res) => {
     return res.status(400).json({ error: "Missing required parameters" });
   }
 
-  const url = `https://attendance.capu.edu.eg:5156/api/Attendance/calendar?EmployeeId=${employeeId}&StartDate=${startDate}&EndDate=${endDate}`;
+  const url = `https://attendance.capu.edu.eg/api/Attendance/calendar?EmployeeId=${employeeId}&StartDate=${startDate}&EndDate=${endDate}`;
 
   try {
     logReadable("[Scraper] Request sent to upstream API", {
